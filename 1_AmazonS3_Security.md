@@ -74,7 +74,7 @@
 <img width="700" height="300" alt="WhatsApp Image 2026-12-23 at 19 01 14" src="https://github.com/user-attachments/assets/e844a7f2-9c76-4713-88be-1206b20e48e2" />
 - in 2nd ex: you want SSE-C, if no SSE-C, so DENY action, something like that.
 
-## Amazon S3- CORS
+## **VERY IMPORTANT:** Amazon S3- CORS
 ### What is CORS ??
 ## Core Concept
 * **CORS** is a **browser-enforced** mechanism letting a page from one origin access resources on another.
@@ -141,6 +141,47 @@ flowchart LR
 * **Exact match:** `scheme + host + port` must match with no trailing slash.
 * **Least privilege:** Prefer specific origin over `*` unless assets are intentionally public.
 
+## Amazon S3- MFA Delete
+- Extra protection against permanent deletion of specific object versions.
+- can be enabled under bucket versioning setting, but only enabled using CLI, after it you can delete objects using CLI only or disable MFA first from CLI to delete the object.
+* **Priority:** Level A | **Domain:** Design Secure Architectures (30%)
 
+### Core Concept
+* **MFA Delete:** Requires a code from an MFA device (e.g., Google Authenticator or hardware MFA device) before critical S3 operations.
+* **Prerequisite:** **S3 Versioning** must be enabled on the bucket.
+* **Root only:** Only the **bucket owner (root account)** can enable/disable MFA Delete (and permanently delete object versions).
 
+### MFA Required vs. Not Required
+| Operation | MFA Required? |
+| :--- | :---: |
+| Permanently delete an object version | **Yes** |
+| Suspend Versioning on the bucket | **Yes** |
+| Enable Versioning | **No** |
+| List deleted versions | **No** |
+
+## Amazon S3- Access log
+* **Priority:** Level A | **Domain:** Design Secure Architectures (30%)
+
+## Core Concept
+* **Purpose:** Audit all access to S3 buckets.
+* **Scope:** Logs every request—any account, authorized or denied—to another S3 bucket.
+* **Analysis:** Log data can be analyzed with data analysis tools.
+* **Region rule:** Target logging bucket must be in the **same AWS Region**.
+* **Log format:** https://docs.aws.amazon.com/AmazonS3/latest/userguide/LogFormat.html
+
+```mermaid
+flowchart LR
+    U["User"] <-->|"requests"| B["My-bucket"]
+    B -->|"Log all requests"| L["Logging Bucket"]
+```
+
+### IMP: Logging Loop Warning
+* **Never** set the logging bucket = the monitored bucket.
+* Creates a **logging loop** → exponential bucket growth.
+
+```mermaid
+flowchart LR
+    U["User"] -->|"PutObject"| B["App Bucket & Logging Bucket"]
+    B -->|"Logging loop"| B
+```
 
