@@ -162,12 +162,12 @@ flowchart LR
 ## Amazon S3- Access log
 * **Priority:** Level A | **Domain:** Design Secure Architectures (30%)
 
-## Core Concept
-* **Purpose:** Audit all access to S3 buckets.
-* **Scope:** Logs every request—any account, authorized or denied—to another S3 bucket.
-* **Analysis:** Log data can be analyzed with data analysis tools.
+### Core Concept
+* **Purpose:** Audit "log all" access to S3 buckets.
+* **Scope:** Logs every request made to a bucket from any account, authorized or denied—to another S3 bucket.
+* **Analysis:** Log data can be analyzed with data analysis tools, like Amazon Athena.
 * **Region rule:** Target logging bucket must be in the **same AWS Region**.
-* **Log format:** https://docs.aws.amazon.com/AmazonS3/latest/userguide/LogFormat.html
+* **Specific Log format:** https://docs.aws.amazon.com/AmazonS3/latest/userguide/LogFormat.html
 
 ```mermaid
 flowchart LR
@@ -184,4 +184,60 @@ flowchart LR
     U["User"] -->|"PutObject"| B["App Bucket & Logging Bucket"]
     B -->|"Logging loop"| B
 ```
+- log object key fromat: *[destination prefix][yyyy]-[mm]-[dd]-[hh]-[mm]-[ss]-[unique string], for example: 2026-12-28-10-12-55-[unique string]*
+  
+## Amazon S3: Pre-Signed URLs
+* **Priority:** Level A | **Domain:** Design Secure Architectures (30%)
+
+### Core Concept
+* **Generate via:** S3 Console, AWS CLI, or SDK.
+* **Permissions:** Recipients inherit the **generating user's permissions** for `GET` / `PUT`.
+* **Action:** Anyone can access the object with the pre-signed URL until it expires, even if the bucket, and object are private.
+
+| Method | Expiration |
+| :--- | :--- |
+| **S3 Console** | 1 min – 720 mins (12 hrs) |
+| **AWS CLI** (`--expires-in`) | Default `3600` s · Max `604800` s (168 hrs / 7 days) |
+
+### Use Cases
+* Logged-in users downloading premium video from a private bucket.
+* Dynamic downloads for an ever-changing user list.
+* Temporary upload to a specific location in a bucket.
+
+### Flow
+```mermaid
+sequenceDiagram
+    participant O as Owner
+    participant B as S3 Bucket (Private)
+    participant U as User
+
+    O->>B: Generate pre-signed URL
+    B-->>O: Pre-signed URL
+    O->>U: Share URL
+    U->>B: Request using URL
+    B-->>U: Object access
+```
+
+## Amazon S3- Glacier Vault Lock & Object Lock
+* **Priority:** Level A | **Domain:** Design Secure Architectures (30%)
+
+### S3 Glacier Vault Lock
+* **Model:** WORM (Write Once Read Many).
+* **How it works:** Attach a **Vault Lock Policy** → lock it for future edits (cannot be changed or deleted; objects can't be deleted).
+* **Use case:** Compliance and data retention.
+* object can never be deleted by anyone(even Admin, aws, etc). used to keep legal docs.
+
+### S3 Object Lock
+* **Prerequisite:** **S3 Versioning** must be enabled.
+* **Model:** WORM — blocks object version deletion for a specified period.
+
+| Retention Mode | Overwrite / Delete | Modify Lock / Retention |
+| :--- | :--- | :--- |
+| **Compliance** | Blocked for **all users (incl. root)** | Mode can't change; period can't be shortened |
+| **Governance** | Blocked for **most users** | Allowed only with **special permissions** |
+
+* **Retention Period:** Fixed protection window; **can be extended**.
+* **Legal Hold:** Indefinite protection, independent of retention period; freely added/removed via `s3:PutObjectLegalHold` IAM permission.
+
+## Amazon S3- Access Points
 
