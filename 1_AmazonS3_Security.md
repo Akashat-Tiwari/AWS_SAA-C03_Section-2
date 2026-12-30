@@ -240,4 +240,97 @@ sequenceDiagram
 * **Legal Hold:** Indefinite protection, independent of retention period; freely added/removed via `s3:PutObjectLegalHold` IAM permission.
 
 ## Amazon S3- Access Points
+* **Priority:** Level A | **Domain:** Design Secure Architectures (30%)
+
+### Core Concept
+* **Purpose:** Simplify S3 bucket security management at scale.
+* **Each Access Point has:**
+  * Its own **DNS name** (`Internet Origin` or `VPC Origin`).
+  * Its own **Access Point Policy** (similar to a bucket policy).
+
+```mermaid
+flowchart LR
+    F["Users (Finance)"] -->|"R/W /finance"| FAP["Finance Access Point"]
+    S["Users (Sales)"] -->|"R/W /sales"| SAP["Sales Access Point"]
+    A["Users (Analytics)"] -->|"R entire bucket"| AAP["Analytics Access Point"]
+    FAP --> PF["/finance/..."]
+    SAP --> PS["/sales/..."]
+    AAP --> PF
+    AAP --> PS
+    subgraph B["S3 Bucket (Simple Bucket Policy)"]
+        PF
+        PS
+    end
+```
+
+### VPC Origin
+* Restrict Access Point access to originate **only from inside the VPC**.
+* Requires a **VPC Endpoint** (**Gateway** or **Interface** Endpoint).
+* **VPC Endpoint Policy** must allow access to **both** the target bucket and the Access Point.
+
+```mermaid
+flowchart LR
+    subgraph VPC["VPC"]
+        EC2["EC2 Instance"] --> VPCE["VPC Endpoint<br/>(Endpoint Policy)"]
+    end
+    VPCE --> AP["Access Point — VPC Origin<br/>(Access Point Policy)"]
+    AP --> S3["S3 Bucket<br/>(Bucket Policy)"]
+```
+
+**VPC Endpoint Policy (from slide):**
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Principal": "*",
+      "Action": ["s3:GetObject"],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:s3:::awsexamplebucket1/*",
+        "arn:aws:s3:us-west-2:123456789012:accesspoint/example-vpc-ap/object/*"
+      ]
+    }
+  ]
+}
+```
+
+## S3- Multi-Region Access Point
+* **Priority:** Level A | **Domain:** Design Resilient Architectures (26%)
+
+### Core Concept
+* **Global endpoint:** Spans S3 buckets across multiple AWS Regions.
+* **Dynamic routing:** Sends requests to the nearest bucket (lowest latency).
+* **Buckets:** can have one buckets per AWS region.
+* **Bi-directional replication:** Keeps data synced across Regions.
+* **Failover controls:** Shift traffic across Regions within minutes (**Active-Active** or **Active-Passive**).
+
+### Routing Architecture
+<img width="800" height="500" alt="WhatsApp Image 2026-12-30 at 15 50 09" src="https://github.com/user-attachments/assets/66290a94-e348-49cd-82a5-bbb1f80027a6" />
+
+### Failover Controls (Active/Passive)
+* Works with **Active-Active** or **Active-Passive** setups.
+
+```mermaid
+flowchart LR
+    App["Application"] -->|"request S3 object"| MRAP["S3 Multi-Region<br/>Access Point"]
+    MRAP -.->|"X Regional traffic disruption"| A["us-east-1<br/>(Selected Active)"]
+    MRAP -->|"Failover initiated"| P["eu-west-1<br/>(Selected Passive)"]
+    A <-->|"Bi-directional CRR"| P
+```
+
+## S3- Object Lambda
+* **Priority:** Level A | **Domain:** Design High-Performing Architectures (24%)
+### Core Concept
+* *Its another usecase of s3 access point*
+* Uses **AWS Lambda** functions to modify objects **before** retrieval by the caller application.
+* Needs only **one S3 bucket**, layered with a supporting **S3 Access Point** and **S3 Object Lambda Access Points**.
+
+### Use Cases
+* Redact **PII (Personally Identifiable Information)** for analytics or non-production environments.
+* Convert data formats (e.g., `XML` → `JSON`).
+* *Cool use-case* Resize/watermark images on the fly using caller-specific details (e.g., requesting user).
+
+### Architecture
+<img width="650" height="650" alt="WhatsApp Image 2026-12-30 at 16 23 19" src="https://github.com/user-attachments/assets/4cfaa75a-51a1-4f0c-897d-d1fef93aa32a" />
 
